@@ -1,5 +1,11 @@
 """
-play.py: Strategy pattern practice (not committed, ignored by .gitignore)
+practice/lesson06_strategy.py: Strategy pattern practice notes
+
+How to run (from the project root, prompt ends in `expense_tracker %`):
+    python3 -m practice.lesson06_strategy
+    - folder and file joined with a DOT, not a slash
+    - no .py at the end
+    - run from the root so Python can find app/ for the imports
 
 The big idea:
     ReimbursementPolicy is the CONTRACT: "every policy has reimbursable_cents()".
@@ -9,6 +15,30 @@ The big idea:
 Two separate moments to keep straight:
     1. Creating a policy -> pass its settings (cap, percent) to __init__
     2. Using a policy    -> pass the amount to reimbursable_cents()
+
+Glossary:
+    abc / ABC
+        abc (lowercase) = built-in module, short for "Abstract Base Classes".
+        ABC (uppercase) = a class inside that module.
+        `from abc import ABC, abstractmethod` -> module on the left,
+        things you want on the right (same shape as `from app.models import Category`).
+        Inheriting from ABC switches on the checking: no objects until every
+        @abstractmethod is filled in.
+
+    Abstract method
+        A method with a name and inputs but NO real code, marked with
+        @abstractmethod. It means "every subclass MUST write this."
+        Like a job description that lists a duty without doing it.
+
+    Instantiation
+        Creating an object from a class.
+        class = blueprint (cookie cutter), instance = object made from it (cookie).
+        CappedReimbursement(5000) instantiates -> food_policy is an instance.
+        "Can't instantiate abstract class" = can't make an object from a contract.
+
+    Abstract class
+        A class that is only a contract (inherits ABC + has an @abstractmethod).
+        You can't create objects from it directly.
 """
 
 from app.reimbursement import (
@@ -81,7 +111,8 @@ for policy in all_policies:
 # ---------------------------------------------------------------
 print("--- Q5: is a CappedReimbursement a ReimbursementPolicy? ---")
 
-print(isinstance(food_policy, CappedReimbursement))    # True -> its own class
+# True -> its own class
+print(isinstance(food_policy, CappedReimbursement))
 # True -> parent class ("is a")
 print(isinstance(food_policy, ReimbursementPolicy))
 # False -> a sibling, not a parent
@@ -104,7 +135,8 @@ def describe_payout(policy: ReimbursementPolicy, amount_cents: int) -> str:
     return f"{type(policy).__name__}: ${dollars}.{cents:02d}"
 
 
-print(describe_payout(food_policy, 7000))      # CappedReimbursement: $50.00
+# CappedReimbursement: $50.00
+print(describe_payout(food_policy, 7000))
 # PercentageReimbursement: $15.99
 print(describe_payout(office_policy, 1999))
 
@@ -128,7 +160,7 @@ print(amount_cents // 100 * 80)
 
 
 # ---------------------------------------------------------------
-# Q6: an abstract class can't be created directly
+# Q6: an abstract class can't be instantiated
 # ---------------------------------------------------------------
 print("--- Q6: try to create the abstract base class ---")
 
@@ -144,3 +176,65 @@ except TypeError as error:
 # Note: ABC + @abstractmethod make the base class a contract only.
 # Python refuses to build it, so nobody can use a "policy" with no math.
 # Without the try/except, this error would stop the program here.
+
+
+# ---------------------------------------------------------------
+# Quiz Q2: a misspelled method name -> caught when instantiating
+# ---------------------------------------------------------------
+print("--- Typo: subclass misspells the required method ---")
+
+# Think of the base class as a FORM with one REQUIRED field: reimbursable_cents.
+# The typo writes the answer in a NEW, extra field with a different label.
+# The required field is still blank -> the form is rejected on "submit".
+
+
+# "reimburseable" instead of "reimbursable" -> just a new extra method
+class TypoPolicy(ReimbursementPolicy):
+    def reimburseable_cents(self, amount_cents: int) -> int:
+        return amount_cents
+
+
+# Step 1: writing the class -> NO error. Subclasses may add extra methods.
+print("Step 1: class written, no error yet")
+
+# Python keeps a note of required methods still not filled in
+# Expected: frozenset({'reimbursable_cents'})
+print("Still missing:", TypoPolicy.__abstractmethods__)
+
+# Step 2: instantiating -> THIS is the checkpoint, so the error happens here
+try:
+    typo_policy = TypoPolicy()
+except TypeError as error:
+    print("Step 2: TypeError:", error)
+
+# Fix: spell the method exactly like the parent's -> note is empty -> works.
+
+
+# ---------------------------------------------------------------
+# Compare: the SAME typo WITHOUT ABC -> silent wrong answer later
+# ---------------------------------------------------------------
+print("--- Same typo, no ABC ---")
+
+
+class PlainPolicy:                      # no ABC, no @abstractmethod
+    def reimbursable_cents(self, amount_cents: int) -> int:
+        pass                            # does nothing -> returns None
+
+
+class PlainTypoPolicy(PlainPolicy):
+    def reimburseable_cents(self, amount_cents: int) -> int:
+        return amount_cents
+
+
+plain_typo_policy = PlainTypoPolicy()   # no error: object is created fine
+# None -> the parent's empty method ran, so the reimbursement silently disappeared
+print(plain_typo_policy.reimbursable_cents(7000))
+
+# Note:
+#   With ABC    -> error when the object is CREATED, message names the missing method
+#   Without ABC -> no error, wrong value (None) shows up LATER, far from the typo
+#
+# Tech-screen line: "I used an abstract base class so a policy that forgets to
+# implement reimbursable_cents fails the moment it's created, instead of
+# returning a wrong amount later."
+
